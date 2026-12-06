@@ -1,0 +1,31 @@
+# Cari rahasia (API key, token, kunci privat) yang ikut ter-commit. Gratis, tanpa layanan luar.
+# Biner resmi gitleaks dikunci versinya dan diperiksa checksum-nya. Temuan = job merah; nilai rahasia disamarkan di log.
+# Bila ada temuan palsu, tambahkan sidik jarinya ke .gitleaksignore (satu per baris).
+name: gitleaks
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 3 * * 1"   # Senin 10:17 WIB, pindai seluruh riwayat
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+      GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Pasang gitleaks
+        run: |
+          f="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfLO "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$f"
+          echo "${GITLEAKS_SHA256}  $f" | sha256sum -c -
+          tar xzf "$f" gitleaks
+      - name: Pindai riwayat git
+        run: ./gitleaks git . --redact --no-banner --verbose --exit-code 1
